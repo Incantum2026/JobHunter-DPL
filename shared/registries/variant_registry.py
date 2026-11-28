@@ -1,10 +1,7 @@
 """JSON-backed implementation of VariantRegistryBase."""
 
 import asyncio
-import json
 import logging
-import os
-import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -13,6 +10,7 @@ from typing import List, Optional
 
 from shared.models.exceptions import RegistryError, VariantNotFoundError
 from shared.models.variant_record import VariantRecord
+from shared.registries._jsonstore import read_json, write_json
 from shared.registries.base import VariantRegistryBase
 
 logger = logging.getLogger(__name__)
@@ -22,46 +20,9 @@ MAX_VARIANTS_PER_SESSION = 50
 _executor = ThreadPoolExecutor(max_workers=4)
 
 
-def _acquire_lock(fp):
-    try:
-        import fcntl
-        fcntl.flock(fp, fcntl.LOCK_EX)
-    except ImportError:
-        import msvcrt
-        msvcrt.locking(fp.fileno(), msvcrt.LK_NBLCK, 1)
-
-
-def _release_lock(fp):
-    try:
-        import fcntl
-        fcntl.flock(fp, fcntl.LOCK_UN)
-    except ImportError:
-        import msvcrt
-        msvcrt.locking(fp.fileno(), msvcrt.LK_UNLCK, 1)
-
-
-def _read_sync(path: Path) -> List[dict]:
-    if not path.exists():
-        return []
-    with open(path, "r", encoding="utf-8") as fp:
-        _acquire_lock(fp)
-        try:
-            content = fp.read()
-        finally:
-            _release_lock(fp)
-    if not content.strip():
-        return []
-    return json.loads(content)
-
-
-def _write_sync(path: Path, records: List[dict]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=str(path.parent), delete=False, suffix=".tmp"
-    ) as tmp:
-        json.dump(records, tmp, ensure_ascii=False, indent=2)
-        tmp_path = tmp.name
-    os.replace(tmp_path, str(path))
+# Locked I/O shared by the JSON registries (sidecar <file>.lock, see _jsonstore).
+_read_sync = read_json
+_write_sync = write_json
 
 
 class VariantRegistry(VariantRegistryBase):

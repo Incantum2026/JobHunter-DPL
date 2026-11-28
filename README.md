@@ -2,7 +2,7 @@
 
 Public guide for the `shared/` package — the data layer used by all JobHunter engines.
 
-> **Version:** 0.3.0 | **Phase:** 1
+> **Version:** 0.4.0 | **Phase:** 1 | Changes: [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
@@ -27,6 +27,8 @@ shared/
 │   ├── job_record.py           # JobRecord — scraped job listing (Naukri/Indeed)
 │   ├── variant_record.py       # VariantRecord — AI-generated resume variant
 │   ├── application_record.py   # ApplicationRecord — sent application tracking
+│   ├── cover_letter_record.py  # CoverLetterRecord — cover letter for one variant
+│   ├── delivery_status.py      # DeliveryStatus — canonical email delivery states
 │   ├── company_record.py       # CompanyRecord — discovered and enriched company
 │   ├── career_job_record.py    # CareerJobRecord — job from a company career page
 │   └── exceptions.py           # All custom exceptions
@@ -59,7 +61,7 @@ Immutable (`frozen=True`) dataclass representing one scraped job listing from Na
 | Field | Type | Constraints |
 |---|---|---|
 | `job_id` | `uuid.UUID` | Required |
-| `source` | `str` | `"linkedin"`, `"naukri"`, `"indeed"` |
+| `source` | `str` | Slug matching `^[a-z0-9_:\-]{1,50}$` (for example `"linkedin"`, `"arachnos:indeed"`). `SourceType` keeps the old literal as a documented alias |
 | `external_id` | `str` | Required |
 | `title` | `str` | Required |
 | `company_name` | `str` | Required |
@@ -70,12 +72,16 @@ Immutable (`frozen=True`) dataclass representing one scraped job listing from Na
 | `experience_min/max` | `int \| None` | — |
 | `description` | `str` | Required |
 | `skills_required` | `list[str]` | Defaults to `[]` |
-| `job_type` | `str` | `"fulltime"`, `"parttime"`, `"contract"`, `"internship"` |
+| `job_type` | `str \| None` | `"fulltime"` (default), `"parttime"`, `"contract"`, `"internship"`, `None` |
 | `apply_email` | `str \| None` | — |
 | `email_trust` | `str` | `"unknown"`, `"verified"`, `"low"` |
 | `apply_url` | `str \| None` | — |
 | `posted_at / scraped_at / last_seen_at` | `datetime \| None` | ISO 8601 in JSON |
 | `status` | `str` | `"raw"`, `"reviewed"`, `"applied"`, `"closed"` |
+| `origin` | `str` | `"arachnos"`, `"jobhunter"`, `"legacy"` (default) |
+| `arachnos_job_id` | `str \| None` | Arachnos dataset job id |
+| `source_url` | `str \| None` | Original posting URL |
+| `recruiter_id` | `str \| None` | Recruiter who posted a JobHunter-owned job |
 
 **Methods:** `from_dict(data)`, `to_dict()`, `validate()`
 
@@ -91,9 +97,21 @@ Key fields: `variant_id`, `user_id`, `job_id`, `master_resume_id`, `pdf_key`, `d
 
 Mutable dataclass tracking a single sent job application.
 
-Key fields: `application_id`, `user_id`, `job_id`, `resume_variant_id`, `cover_letter_id`, `status` (`"sent"` / `"replied"` / `"interview_scheduled"` / `"rejected"` / `"ghosted"`), `sent_at`, `reply_count`, `thread_id`, `email_subject`, `notes`.
+Key fields: `application_id`, `user_id`, `job_id`, `resume_variant_id`, `cover_letter_id`, `status` (`"sent"` / `"replied"` / `"interview_scheduled"` / `"rejected"` / `"ghosted"` / `"withdrawn"`), `sent_at`, `reply_count`, `thread_id`, `email_subject`, `notes`, and (since 0.4.0) `provider_email_id`, `delivery_status` (a `DeliveryStatus` value; when omitted it is derived from status: `sent` for a sent-type status, otherwise `sending`; callers that reserve before sending must pass `delivery_status="sending"` explicitly), `delivery_error`, `delivered_at`, `idempotency_key`, `draft_id`.
 
 **Methods:** `from_dict(data)`, `to_dict()`, `validate()`, `get_days_since_sent()`
+
+### DeliveryStatus (`models/delivery_status.py`)
+
+The single list of email delivery states: `sending`, `queued`, `sent`, `failed`, `unconfirmed`, `manual`. `DeliveryStatus` is a `str` enum (members equal their values), `DeliveryStatusType` is the matching `Literal`, and `DELIVERY_STATUSES` is a `frozenset` of the values. Consumers import these instead of repeating the strings.
+
+### CoverLetterRecord (`models/cover_letter_record.py`)
+
+Mutable dataclass for a cover letter written for one resume variant.
+
+Fields: `cover_letter_id`, `user_id`, `job_id`, `variant_id`, `content_text`, `file_key`, `status` (`"pending"` / `"approved"` / `"rejected"`), `source` (`"ai"` / `"user_edited"`), `check_result` (dict; `check_result["mode"]` records the fabrication check mode), `prompt_version`, `created_at`, `updated_at`, `approved_at`.
+
+**Methods:** `from_dict(data)`, `to_dict()`, `validate()`, `is_approved()`
 
 ### CompanyRecord (`models/company_record.py`)
 
@@ -291,9 +309,11 @@ counts = await registry.count_active_by_company()    # {company_id_str: active_c
 ## Concurrency and File Safety
 
 - All file I/O runs in a `ThreadPoolExecutor` — never blocks the event loop.
-- `asyncio.Lock` serialises concurrent writes within the same process.
-- All writes are atomic: written to a temp file, then `os.replace()` over the target.
-- File-level locking: `fcntl.flock` on Unix, `msvcrt.locking` on Windows.
+- Every single read and every single write takes a cross-process lock on a sidecar file, `<data file>.lock`, created next to each data file (the data file itself is replaced on every write, so it cannot hold the lock): `fcntl.flock` on Unix, `msvcrt.locking` on Windows. Do not delete these files while a process is using the registry.
+- Only `ApplicationLog` does a whole read-modify-write under that file lock, plus an `asyncio.Lock` shared by all log objects for the same file on the same event loop. Its changes are safe across processes and across log objects.
+- `JobRegistry`, `CompanyRegistry` and `CareerJobsRegistry` guard their read-modify-write with a per-instance `asyncio.Lock` only, so it is safe only within one registry object. `JobRegistry.delete_by_source` takes no lock at all. `VariantRegistry` has no `asyncio.Lock`. Two processes, or two objects for the same file, can lose an update.
+- All writes are atomic: written to a temp file, flushed and fsynced, then `os.replace()` over the target. A failed write removes the temp file and leaves the data file unchanged.
+- The JSON registries are for development and tests. Production should use the PostgreSQL repositories (`shared/repositories/`).
 
 ---
 
@@ -343,7 +363,7 @@ Reads approved variants via `get_approved_for_job()`, checks `has_user_applied_t
 
 ```bash
 # From git tag (production)
-pip install jobhunter-dpl @ git+https://github.com/Alpha-Jolt/JobHunter-DPL.git@v0.3.0
+pip install "jobhunter-dpl @ git+https://github.com/Alpha-Jolt/JobHunter-DPL.git@v0.4.0"
 
 # Editable local install (development)
 pip install -e /path/to/JobHunter-DPL
@@ -356,8 +376,10 @@ pip install -e /path/to/JobHunter-DPL
 ```bash
 cd JobHunter-DPL
 pip install -e ".[dev]"
-pytest shared/tests/ -v --cov=shared --cov-report=term-missing
+pytest          # testpaths = shared/tests; coverage gate 96% (library only, tests omitted)
 ```
+
+CI (`.github/workflows/ci.yml`) runs the tests on Python 3.10 and 3.12 on pushes to `main`, on `v*` tags and on pull requests. On a `v*` tag it also fails unless the tag equals `v` + the `pyproject.toml` version, so bump the version before tagging.
 
 ---
 

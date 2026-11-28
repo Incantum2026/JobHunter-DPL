@@ -2,6 +2,7 @@
 
 import uuid
 from abc import ABC, abstractmethod
+from datetime import datetime
 from typing import List, Optional
 
 from shared.models.application_record import ApplicationRecord
@@ -58,7 +59,7 @@ class JobRegistryBase(ABC):
         """Return all jobs from a specific source platform.
 
         Args:
-            source: One of "linkedin", "naukri", "indeed".
+            source: Source slug matching ^[a-z0-9_:\\-]{1,50}$, e.g. "arachnos:indeed".
 
         Returns:
             List of matching JobRecord instances.
@@ -99,7 +100,7 @@ class JobRegistryBase(ABC):
         """Delete all jobs from a specific source.
 
         Args:
-            source: One of "linkedin", "naukri", "indeed".
+            source: Source slug matching ^[a-z0-9_:\\-]{1,50}$, e.g. "arachnos:indeed".
 
         Returns:
             Number of records deleted.
@@ -306,6 +307,32 @@ class ApplicationLogBase(ABC):
             application_id: UUID of the application.
             count: New reply count value.
         """
+
+    async def update_delivery(
+        self,
+        application_id: uuid.UUID,
+        delivery_status: str,
+        *,
+        provider_email_id: Optional[str] = None,
+        delivered_at: Optional[datetime] = None,
+        delivery_error: Optional[str] = None,
+    ) -> None:
+        """Record where an application email is in the delivery path.
+
+        Not abstract, so log classes written for 0.3.x keep working. Override it
+        to store the new delivery fields.
+
+        Args:
+            application_id: UUID of the application.
+            delivery_status: A DeliveryStatus value.
+            provider_email_id: Email id assigned by the mail provider, when known.
+            delivered_at: When the provider reported the email as sent.
+            delivery_error: Provider error message; None clears an earlier one.
+
+        Raises:
+            NotImplementedError: If the implementation does not support it.
+        """
+        raise NotImplementedError(f"{type(self).__name__}.update_delivery is not implemented")
 
     @abstractmethod
     async def count_by_user(self, user_id: str) -> int:

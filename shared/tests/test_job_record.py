@@ -38,7 +38,7 @@ def test_from_dict_raises_for_missing_required_fields():
 
 def test_from_dict_raises_for_invalid_source():
     data = make_job_record().to_dict()
-    data["source"] = "monster"
+    data["source"] = "Monster Jobs!"
     with pytest.raises(DeserializationError):
         JobRecord.from_dict(data)
 

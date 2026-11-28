@@ -1,10 +1,7 @@
 """JSON-backed implementation of JobRegistryBase."""
 
 import asyncio
-import json
 import logging
-import os
-import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -12,6 +9,7 @@ from typing import List
 
 from shared.models.exceptions import JobNotFoundError, RegistryError
 from shared.models.job_record import JobRecord
+from shared.registries._jsonstore import read_json, write_json
 from shared.registries.base import JobRegistryBase
 
 logger = logging.getLogger(__name__)
@@ -19,51 +17,9 @@ logger = logging.getLogger(__name__)
 _executor = ThreadPoolExecutor(max_workers=4)
 
 
-def _acquire_lock(fp):
-    """Acquire an exclusive file lock (cross-platform)."""
-    try:
-        import fcntl
-        fcntl.flock(fp, fcntl.LOCK_EX)
-    except ImportError:
-        import msvcrt
-        msvcrt.locking(fp.fileno(), msvcrt.LK_NBLCK, 1)
-
-
-def _release_lock(fp):
-    """Release a file lock (cross-platform)."""
-    try:
-        import fcntl
-        fcntl.flock(fp, fcntl.LOCK_UN)
-    except ImportError:
-        import msvcrt
-        msvcrt.locking(fp.fileno(), msvcrt.LK_UNLCK, 1)
-
-
-def _read_sync(path: Path) -> List[dict]:
-    """Read and parse the JSON file, returning a list of raw dicts."""
-    if not path.exists():
-        return []
-    with open(path, "r", encoding="utf-8") as fp:
-        _acquire_lock(fp)
-        try:
-            content = fp.read()
-        finally:
-            _release_lock(fp)
-    if not content.strip():
-        return []
-    return json.loads(content)
-
-
-def _write_sync(path: Path, records: List[dict]) -> None:
-    """Atomically write records to the JSON file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    dir_path = str(path.parent)
-    with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=dir_path, delete=False, suffix=".tmp"
-    ) as tmp:
-        json.dump(records, tmp, ensure_ascii=False, indent=2)
-        tmp_path = tmp.name
-    os.replace(tmp_path, str(path))
+# Locked I/O shared by the JSON registries (sidecar <file>.lock, see _jsonstore).
+_read_sync = read_json
+_write_sync = write_json
 
 
 class JobRegistry(JobRegistryBase):
@@ -148,7 +104,7 @@ class JobRegistry(JobRegistryBase):
         """Return all jobs from a specific source platform.
 
         Args:
-            source: One of "linkedin", "naukri", "indeed".
+            source: Source slug matching ^[a-z0-9_:\\-]{1,50}$, e.g. "arachnos:indeed".
 
         Returns:
             List of matching JobRecord instances.
@@ -194,7 +150,7 @@ class JobRegistry(JobRegistryBase):
         """Delete all jobs from a specific source.
 
         Args:
-            source: One of "linkedin", "naukri", "indeed".
+            source: Source slug matching ^[a-z0-9_:\\-]{1,50}$, e.g. "arachnos:indeed".
 
         Returns:
             Number of records deleted.

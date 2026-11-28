@@ -64,7 +64,7 @@ class PostgresJobRepository(JobRegistryBase):
         """Return all rows matching the given source column value.
 
         Args:
-            source: One of "linkedin", "naukri", "indeed".
+            source: Source slug matching ^[a-z0-9_:\\-]{1,50}$, e.g. "arachnos:indeed".
 
         Returns:
             List of matching JobRecord instances.
@@ -109,7 +109,7 @@ class PostgresJobRepository(JobRegistryBase):
         """Delete all rows matching the given source and return the count.
 
         Args:
-            source: One of "linkedin", "naukri", "indeed".
+            source: Source slug matching ^[a-z0-9_:\\-]{1,50}$, e.g. "arachnos:indeed".
 
         Returns:
             Number of rows deleted.

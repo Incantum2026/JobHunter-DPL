@@ -3,6 +3,8 @@
 from shared.models.application_record import ApplicationRecord
 from shared.models.career_job_record import CareerJobRecord
 from shared.models.company_record import CompanyRecord
+from shared.models.cover_letter_record import CoverLetterRecord
+from shared.models.delivery_status import DELIVERY_STATUSES, DeliveryStatus, DeliveryStatusType
 from shared.models.exceptions import (
     ApplicationNotFoundError,
     ApprovalRequiredError,
@@ -21,6 +23,10 @@ __all__ = [
     "ApplicationRecord",
     "CompanyRecord",
     "CareerJobRecord",
+    "CoverLetterRecord",
+    "DeliveryStatus",
+    "DeliveryStatusType",
+    "DELIVERY_STATUSES",
     "SharedLayerError",
     "RegistryError",
     "JobNotFoundError",

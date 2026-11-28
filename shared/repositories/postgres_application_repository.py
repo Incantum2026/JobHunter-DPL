@@ -4,7 +4,8 @@
 # from sqlalchemy.ext.asyncio import AsyncSession
 
 import uuid
-from typing import List
+from datetime import datetime
+from typing import List, Optional
 
 from shared.models.application_record import ApplicationRecord
 from shared.registries.base import ApplicationLogBase
@@ -105,6 +106,28 @@ class PostgresApplicationRepository(ApplicationLogBase):
         """
         raise NotImplementedError(
             "PostgresApplicationRepository.update_status — implement in Phase 0+"
+        )
+
+    async def update_delivery(
+        self,
+        application_id: uuid.UUID,
+        delivery_status: str,
+        *,
+        provider_email_id: Optional[str] = None,
+        delivered_at: Optional[datetime] = None,
+        delivery_error: Optional[str] = None,
+    ) -> None:
+        """UPDATE the delivery columns of one application.
+
+        Args:
+            application_id: UUID of the application.
+            delivery_status: A DeliveryStatus value.
+            provider_email_id: Email id assigned by the mail provider, when known.
+            delivered_at: When the provider reported the email as sent.
+            delivery_error: Provider error message; None clears an earlier one.
+        """
+        raise NotImplementedError(
+            "PostgresApplicationRepository.update_delivery — implement in Phase 0+"
         )
 
     async def update_reply_count(self, application_id: uuid.UUID, count: int) -> None:

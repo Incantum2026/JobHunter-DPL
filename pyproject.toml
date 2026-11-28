@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jobhunter-dpl"
-version = "0.3.0"
+version = "0.4.0"
 description = "JobHunter — Data Persistence Layer"
 readme = "README.md"
 license = {text = "MIT"}
@@ -27,11 +27,16 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["."]          # ← look inside THIS directory (not ..)
 include = ["shared*"]  # ← pick up shared/ and shared.* sub-packages
+exclude = ["shared.tests*"]  # the test suite is not shipped in the wheel
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-testpaths = ["tests"]
+testpaths = ["shared/tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-addopts = "--cov=shared --cov-report=term-missing --cov-fail-under=80"
+addopts = "--cov=shared --cov-report=term-missing --cov-fail-under=96"
+
+[tool.coverage.run]
+# Count the library only; the tests would otherwise inflate the number.
+omit = ["shared/tests/*"]

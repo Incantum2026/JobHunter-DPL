@@ -125,3 +125,9 @@ def test_cover_letter_id_serializes_as_none_when_not_set():
     record = make_application_record(cover_letter_id=None)
     d = record.to_dict()
     assert d["cover_letter_id"] is None
+
+
+def test_withdrawn_is_a_valid_status():
+    record = make_application_record(status="withdrawn")
+    assert record.status == "withdrawn"
+    assert ApplicationRecord.from_dict(record.to_dict()).status == "withdrawn"
