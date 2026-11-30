@@ -363,7 +363,7 @@ Reads approved variants via `get_approved_for_job()`, checks `has_user_applied_t
 
 ```bash
 # From git tag (production)
-pip install "jobhunter-dpl @ git+https://github.com/Alpha-Jolt/JobHunter-DPL.git@v0.4.0"
+pip install "jobhunter-dpl @ git+https://github.com/Incantum2026/JobHunter-DPL.git@v0.4.0"
 
 # Editable local install (development)
 pip install -e /path/to/JobHunter-DPL
