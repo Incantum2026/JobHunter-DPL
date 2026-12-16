@@ -24,7 +24,6 @@ class VariantRecord:
         job_id: UUID of the job this variant was generated for.
         master_resume_id: UUID of the source resume used.
         pdf_key: S3 key for the PDF version.
-        docx_key: S3 key for the DOCX version.
         cover_letter_key: S3 key for the cover letter PDF.
         local_pdf_path: Fallback local path if S3 upload failed.
         s3_upload_failed: True if S3 upload failed and local fallback is used.
@@ -46,7 +45,6 @@ class VariantRecord:
     job_id: uuid.UUID
     master_resume_id: uuid.UUID
     pdf_key: str
-    docx_key: str
     cover_letter_key: str = ""
     local_pdf_path: str = ""
     s3_upload_failed: bool = False
@@ -108,7 +106,6 @@ class VariantRecord:
             "job_id": str(self.job_id),
             "master_resume_id": str(self.master_resume_id),
             "pdf_key": self.pdf_key,
-            "docx_key": self.docx_key,
             "cover_letter_key": self.cover_letter_key,
             "local_pdf_path": self.local_pdf_path,
             "s3_upload_failed": self.s3_upload_failed,
@@ -162,7 +159,6 @@ class VariantRecord:
                 job_id=_to_uuid("job_id"),
                 master_resume_id=_to_uuid("master_resume_id"),
                 pdf_key=data.get("pdf_key", ""),
-                docx_key=data.get("docx_key", ""),
                 cover_letter_key=data.get("cover_letter_key", ""),
                 local_pdf_path=data.get("local_pdf_path", ""),
                 s3_upload_failed=data.get("s3_upload_failed", False),

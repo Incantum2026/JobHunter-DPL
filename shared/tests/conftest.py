@@ -92,7 +92,6 @@ def make_variant_record(**overrides) -> VariantRecord:
         "job_id": uuid.uuid4(),
         "master_resume_id": uuid.uuid4(),
         "pdf_key": "s3/resumes/variant.pdf",
-        "docx_key": "s3/resumes/variant.docx",
         "curated_json": {"summary": "Experienced engineer"},
         "gaps_identified": ["Kubernetes"],
         "approval_status": "pending",

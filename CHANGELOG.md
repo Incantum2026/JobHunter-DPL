@@ -2,6 +2,13 @@
 
 All notable changes to `jobhunter-dpl`. Versions follow SemVer; the git tag is `v<version>`.
 
+## 0.5.0
+
+### Removed
+
+- **Breaking:** `VariantRecord.docx_key`. Resumes are rendered to PDF only. Code that passes or reads
+  `docx_key` must drop it; a stored dictionary that still has the key loads, and the key is ignored.
+
 ## 0.4.0
 
 Note: the tag `v0.3.1` was created while `pyproject.toml` still said `0.3.0`, so the installed

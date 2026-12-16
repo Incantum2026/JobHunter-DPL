@@ -2,7 +2,7 @@
 
 Public guide for the `shared/` package — the data layer used by all JobHunter engines.
 
-> **Version:** 0.4.0 | **Phase:** 1 | Changes: [CHANGELOG.md](CHANGELOG.md)
+> **Version:** 0.5.0 | **Phase:** 1 | Changes: [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
@@ -89,7 +89,7 @@ Immutable (`frozen=True`) dataclass representing one scraped job listing from Na
 
 Mutable dataclass for an AI-generated resume variant awaiting user approval.
 
-Key fields: `variant_id`, `user_id`, `job_id`, `master_resume_id`, `pdf_key`, `docx_key`, `cover_letter_key`, `local_pdf_path`, `s3_upload_failed`, `curated_json`, `gaps_identified`, `approval_status` (`"pending"` / `"approved"` / `"rejected"`), `approval_token`, `approved_at`, `prompt_version`.
+Key fields: `variant_id`, `user_id`, `job_id`, `master_resume_id`, `pdf_key`, `cover_letter_key`, `local_pdf_path`, `s3_upload_failed`, `curated_json`, `gaps_identified`, `approval_status` (`"pending"` / `"approved"` / `"rejected"`), `approval_token`, `approved_at`, `prompt_version`.
 
 **Methods:** `from_dict(data)`, `to_dict()`, `validate()`, `is_approved()`, `is_pending()`
 
@@ -363,7 +363,7 @@ Reads approved variants via `get_approved_for_job()`, checks `has_user_applied_t
 
 ```bash
 # From git tag (production)
-pip install "jobhunter-dpl @ git+https://github.com/Incantum2026/JobHunter-DPL.git@v0.4.0"
+pip install "jobhunter-dpl @ git+https://github.com/Incantum2026/JobHunter-DPL.git@v0.5.0"
 
 # Editable local install (development)
 pip install -e /path/to/JobHunter-DPL

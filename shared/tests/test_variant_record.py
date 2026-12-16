@@ -108,3 +108,10 @@ def test_none_optional_fields_serialize_as_none():
     d = record.to_dict()
     assert d["approval_token"] is None
     assert d["user_feedback"] is None
+
+
+def test_a_stored_record_with_the_removed_docx_key_still_loads():
+    stored = make_variant_record().to_dict()
+    assert "docx_key" not in stored
+    loaded = VariantRecord.from_dict({**stored, "docx_key": "s3/old.docx"})
+    assert loaded.to_dict() == stored
